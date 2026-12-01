@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Map;
-import java.util.UUID;
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 import static org.hamcrest.Matchers.*;
 
@@ -43,13 +42,14 @@ public class UsuariosTest extends BaseTest {
     void deveRejeitarUsuarioSemEmail() {
         Map<String, Object> incompleto = Map.of(
                 "nome", "QA Sem Email", "password", "123456", "administrador", "false");
-        api.cadastrarUsuario(incompleto).then().statusCode(400);
+        api.cadastrarUsuario(incompleto).then().statusCode(400)
+                .body("email", equalTo("email é obrigatório"));
     }
 
     @Test
     void deveRetornarErroParaUsuarioInexistente() {
         api.buscarUsuario(idInexistente())
-                .then().log().all().statusCode(400)
+                .then().statusCode(400)
                 .body("message", equalTo("Usuário não encontrado"));
     }
 
@@ -85,5 +85,18 @@ public class UsuariosTest extends BaseTest {
         api.listarUsuarios(Map.of("email", usuario.email())).then().statusCode(200)
                 .body("quantidade", equalTo(1))
                 .body("usuarios.email", hasItem(usuario.email()));
+    }
+
+    @Test
+    void naoDeveExcluirUsuarioComCarrinho() {
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
+        String idProduto = cadastrarProduto(br.com.serverest.factories.ProdutoFactory.valido(), tokenAdmin);
+        Usuario comprador = UsuarioFactory.comum();
+        String tokenComprador = autenticar(comprador);
+        cadastrarCarrinho(br.com.serverest.models.Carrinho.comProduto(idProduto, 1), tokenComprador);
+
+        String idComprador = api.listarUsuarios(Map.of("email", comprador.email()))
+                .then().statusCode(200).extract().path("usuarios[0]._id");
+        api.excluirUsuario(idComprador).then().statusCode(400);
     }
 }

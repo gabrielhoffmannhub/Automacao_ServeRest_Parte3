@@ -1,10 +1,6 @@
 package br.com.serverest.models;
 
 public record Produto(String nome, int preco, String descricao, int quantidade) {
-    public String getNome() { return nome; }
-    public int getPreco() { return preco; }
-    public String getDescricao() { return descricao; }
-    public int getQuantidade() { return quantidade; }
 
     public static Builder builder() { return new Builder(); }
 

@@ -4,22 +4,6 @@ package br.com.serverest.models;
 
 public record Usuario(String nome, String email, String password, String administrador) {
 
-    public String getNome() {
-        return nome;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public String getPassword() {
-        return password;
-    }
-
-    public String getAdministrador() {
-        return administrador;
-    }
-
     public static Builder builder() {
         return new Builder();
     }

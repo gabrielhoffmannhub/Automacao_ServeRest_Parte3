@@ -42,6 +42,7 @@ public class LoginTest extends BaseTest {
     @Test
     void deveRejeitarLoginSemSenha() {
         api.login(Map.of("email", "exemplo@teste.com"))
-                .then().statusCode(400);
+                .then().statusCode(400)
+                .body("password", equalTo("password é obrigatório"));
     }
 }

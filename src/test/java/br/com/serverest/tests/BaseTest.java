@@ -3,6 +3,7 @@ package br.com.serverest.tests;
 import br.com.serverest.models.Produto;
 import br.com.serverest.models.Usuario;
 import br.com.serverest.services.ApiClient;
+import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ public abstract class BaseTest {
     @BeforeEach
     void preparar() {
         api = new ApiClient();
+        RestAssured.enableLoggingOfRequestAndResponseIfValidationFails();
     }
 
     protected String cadastrar(Usuario usuario) {
@@ -62,7 +64,6 @@ public abstract class BaseTest {
 
     @AfterEach
     void limpar() {
-        // Carrinhos podem impedir exclusão de usuários e produtos.
         for (String token : tokensCriados) {
             tentarLimpar("cancelar carrinho", () -> api.cancelarCompra(token));
         }

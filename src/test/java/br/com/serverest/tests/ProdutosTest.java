@@ -6,7 +6,6 @@ import br.com.serverest.models.Produto;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
-import java.util.UUID;
 
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 import static org.hamcrest.Matchers.*;
@@ -14,9 +13,9 @@ import static org.hamcrest.Matchers.*;
 public class ProdutosTest extends BaseTest {
     @Test
     void deveCadastrarEConsultarProduto() {
-        String admin = autenticar(UsuarioFactory.validoComPerfil("true"));
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
         Produto produto = ProdutoFactory.valido();
-        String id = cadastrarProduto(produto, admin);
+        String id = cadastrarProduto(produto, tokenAdmin);
         api.buscarProduto(id).then().statusCode(200)
                 .body("nome", equalTo(produto.nome()))
                 .body("preco", equalTo(produto.preco()))
@@ -26,10 +25,10 @@ public class ProdutosTest extends BaseTest {
 
     @Test
     void naoDeveCadastrarProdutoComNomeDuplicado() {
-        String admin = autenticar(UsuarioFactory.validoComPerfil("true"));
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
         Produto produto = ProdutoFactory.valido();
-        cadastrarProduto(produto, admin);
-        api.cadastrarProduto(produto, admin).then().statusCode(400)
+        cadastrarProduto(produto, tokenAdmin);
+        api.cadastrarProduto(produto, tokenAdmin).then().statusCode(400)
                 .body("message", equalTo("Já existe produto com esse nome"));
     }
 
@@ -41,17 +40,17 @@ public class ProdutosTest extends BaseTest {
 
     @Test
     void naoDeveCadastrarProdutoComoUsuarioComum() {
-        String tokenUsuario = autenticar(UsuarioFactory.validoComPerfil("false"));
+        String tokenUsuario = autenticar(UsuarioFactory.comum());
         api.cadastrarProduto(ProdutoFactory.valido(), tokenUsuario).then().statusCode(403)
                 .body("message", equalTo("Rota exclusiva para administradores"));
     }
 
     @Test
     void deveAtualizarProduto() {
-        String admin = autenticar(UsuarioFactory.validoComPerfil("true"));
-        String id = cadastrarProduto(ProdutoFactory.valido(), admin);
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
+        String id = cadastrarProduto(ProdutoFactory.valido(), tokenAdmin);
         Produto atualizado = ProdutoFactory.valido();
-        api.atualizarProduto(id, atualizado, admin).then().statusCode(200)
+        api.atualizarProduto(id, atualizado, tokenAdmin).then().statusCode(200)
                 .body("message", equalTo("Registro alterado com sucesso"));
         api.buscarProduto(id).then().statusCode(200)
                 .body("nome", equalTo(atualizado.nome()))
@@ -60,9 +59,9 @@ public class ProdutosTest extends BaseTest {
 
     @Test
     void deveExcluirProduto() {
-        String admin = autenticar(UsuarioFactory.validoComPerfil("true"));
-        String id = cadastrarProduto(ProdutoFactory.valido(), admin);
-        api.excluirProduto(id, admin).then().statusCode(200)
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
+        String id = cadastrarProduto(ProdutoFactory.valido(), tokenAdmin);
+        api.excluirProduto(id, tokenAdmin).then().statusCode(200)
                 .body("message", equalTo("Registro excluído com sucesso"));
         api.buscarProduto(id).then().statusCode(400);
     }
@@ -76,11 +75,49 @@ public class ProdutosTest extends BaseTest {
 
     @Test
     void deveFiltrarProdutosPorNome() {
-        String admin = autenticar(UsuarioFactory.validoComPerfil("true"));
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
         Produto produto = ProdutoFactory.valido();
-        cadastrarProduto(produto, admin);
+        cadastrarProduto(produto, tokenAdmin);
         api.listarProdutos(Map.of("nome", produto.nome())).then().statusCode(200)
                 .body("quantidade", equalTo(1))
                 .body("produtos.nome", hasItem(produto.nome()));
+    }
+
+    @Test
+    void naoDevePermitirUsuarioComumAtualizarProduto() {
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
+        String idProduto = cadastrarProduto(ProdutoFactory.valido(), tokenAdmin);
+        String tokenUsuario = autenticar(UsuarioFactory.comum());
+
+        api.atualizarProduto(idProduto, ProdutoFactory.valido(), tokenUsuario)
+                .then().statusCode(403)
+                .body("message", equalTo("Rota exclusiva para administradores"));
+    }
+
+    @Test
+    void naoDevePermitirUsuarioComumExcluirProduto() {
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
+        String idProduto = cadastrarProduto(ProdutoFactory.valido(), tokenAdmin);
+        String tokenUsuario = autenticar(UsuarioFactory.comum());
+
+        api.excluirProduto(idProduto, tokenUsuario)
+                .then().statusCode(403)
+                .body("message", equalTo("Rota exclusiva para administradores"));
+    }
+
+    @Test
+    void naoDevePermitirTokenInvalidoCadastrarProduto() {
+        api.cadastrarProduto(ProdutoFactory.valido(), "Bearer abc123")
+                .then().statusCode(401);
+    }
+
+    @Test
+    void naoDeveExcluirProdutoEmCarrinho() {
+        String tokenAdmin = autenticar(UsuarioFactory.admin());
+        String idProduto = cadastrarProduto(ProdutoFactory.valido(), tokenAdmin);
+        String tokenComprador = autenticar(UsuarioFactory.comum());
+        cadastrarCarrinho(br.com.serverest.models.Carrinho.comProduto(idProduto, 1), tokenComprador);
+
+        api.excluirProduto(idProduto, tokenAdmin).then().statusCode(400);
     }
 }
